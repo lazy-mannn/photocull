@@ -6,7 +6,7 @@ Five routes, and this file is honest about how tested each one is.
 |---|---|
 | venv + PyPI wheels | **Works.** This is how it is developed and run. |
 | Wheel (`python -m build --wheel`) | **Works.** Builds, installs, and the face models land inside it. |
-| AUR package (`PKGBUILD`) | **Builds.** `makepkg` produces a correct package; see the caveat below. |
+| AUR package (`PKGBUILD`) | **Builds from the published release tarball.** Not yet submitted. |
 | AppImage (`build-appimage.sh`) | **Builds and runs.** 423MB, self-contained, models included. |
 | macOS (`build-macos.sh`) | Recipe written, **never run at all** — there is no Mac here. |
 
@@ -35,48 +35,19 @@ names an icon that exists.
 
 ### What "builds" means for the AUR package
 
-`makepkg` was run here against a tarball made from the repository with
-`git archive`, using `--nodeps` because the AUR dependencies
-(`python-rawpy`, `python-imagehash`, `python-mediapipe`) are not installed
-on the development machine. It produced a correct `photocull-0.1.0-1-any.pkg.tar.zst`
-containing both face models, the licence, the desktop entry, both launcher
-scripts and the docs.
+`makepkg` was run against the real published tarball
+(`v0.1.0` on GitHub) with its real sha256, and produced
+`photocull-0.1.0-1-any.pkg.tar.zst` containing both face models, the
+licence, the icon, the desktop entry, both launchers and the docs.
 
-**What is still unverified:** that those three AUR dependencies resolve and
-build, and that the package runs once installed. `python-mediapipe` in
-particular has never been checked to exist. Do that before publishing.
+`--nodeps` was used because the three AUR dependencies (`python-rawpy`,
+`python-imagehash`, `python-mediapipe`) are not installed on the
+development machine. All three **do exist in the AUR** — that was checked,
+`python-mediapipe` included, which had previously been an unverified guess.
 
-Once a release tarball exists on the forge, restore the real `source=()`
-line — the local test replaced it.
-
-## What ships inside the package
-
-Both face models are bundled — `face_landmarker.task` (3.6MB) and
-`face_detection_yunet.onnx` (228KB), under `src/photocull/models/`. They
-are declared as package data in `pyproject.toml`, so they land in the wheel
-and in anything built from it.
-
-This is deliberate: **photocull makes no network requests at all.** Eye
-detection works on a machine that has never been online.
-
-Their licences travel with them:
-
-| Model | Source | Licence |
-|---|---|---|
-| `face_detection_yunet.onnx` | [OpenCV Zoo](https://github.com/opencv/opencv_zoo) | MIT |
-| `face_landmarker.task` | Google MediaPipe | Google's model terms; not restated on the docs page |
-
-The YuNet licence is unambiguous and permits redistribution with the
-licence notice. **The MediaPipe model's redistribution terms could not be
-confirmed** from Google's published documentation — it is bundled on the
-maintainer's decision, and anyone redistributing photocull commercially or
-in a distro package should satisfy themselves about it independently. The
-code still has a download fallback, so removing the file from
-`src/photocull/models/` degrades to fetching it on first use rather than
-breaking.
-
-`exiftool` is never bundled by any route. The app runs without it and the
-metadata panel shows an install prompt, which is deliberate.
+**Still unverified:** that those three build cleanly on a fresh machine,
+and that the installed package runs. Install it with an AUR helper before
+submitting.
 
 ## venv (any distro, Mac)
 
