@@ -31,9 +31,38 @@ somewhere first and work on the copy.
 
 ---
 
+## Getting it
+
+**Linux:** download `photocull-x86_64.AppImage` from the
+[latest release](https://github.com/lazy-mannn/photocull/releases/latest),
+then:
+
+```bash
+chmod +x photocull-x86_64.AppImage
+./photocull-x86_64.AppImage
+```
+
+That is the whole install — it carries everything it needs. It is ~420MB
+for that reason.
+
+For the metadata panel you also want `exiftool`
+(`sudo apt install libimage-exiftool-perl` on Mint/Ubuntu,
+`sudo pacman -S perl-image-exiftool` on Arch). Without it everything else
+still works and the panel says what is missing.
+
+**macOS:** there is no bundle yet. For now:
+
+```bash
+brew install python exiftool
+pipx install git+https://github.com/lazy-mannn/photocull.git
+photocull
+```
+
+If that fails, please tell me where — nobody has run this on a Mac yet.
+
 ## Getting started
 
-1. Open the app. You will get a **start screen** — pick a folder, drag one
+1. Run it. You will get a **start screen** — pick a folder, drag one
    onto the window, or choose one you opened before.
 2. Arrow keys move through the shoot. That is the whole interface.
 3. Press **`F1`** at any time for the full list of keys.

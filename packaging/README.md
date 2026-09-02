@@ -8,7 +8,8 @@ Five routes, and this file is honest about how tested each one is.
 | Wheel (`python -m build --wheel`) | **Works.** Builds, installs, and the face models land inside it. |
 | AUR package (`PKGBUILD`) | **Builds from the published release tarball.** Not yet submitted. |
 | AppImage (`build-appimage.sh`) | **Builds and runs.** 423MB, self-contained, models included. |
-| macOS (`build-macos.sh`) | Recipe written, **never run at all** — there is no Mac here. |
+| macOS app bundle (`build-macos.sh`) | Recipe written, **never run at all** — there is no Mac here. |
+| Homebrew tap (`homebrew/photocull.rb`) | Formula written, **never installed** — no Mac and no Homebrew here. |
 
 ### What "builds and runs" means for the AppImage
 
@@ -157,3 +158,39 @@ Three things are likely to need attention on first run:
   `photocull.app/Contents/Resources/photocull/models` first.
 
 `brew install exiftool` for the metadata panel.
+
+## Homebrew
+
+`packaging/homebrew/photocull.rb` is a formula for a **personal tap**, not
+for homebrew-core. Core will not take it: it rejects formulae whose primary
+output is a GUI application, and the cask route needs a signed `.app`
+bundle, which needs a Mac and an Apple Developer account.
+
+To publish the tap, create a repository named exactly
+`homebrew-photocull` and put the formula in it:
+
+```bash
+gh repo create lazy-mannn/homebrew-photocull --public --clone
+cd homebrew-photocull
+mkdir -p Formula
+cp ../photocull/packaging/homebrew/photocull.rb Formula/
+git add Formula/photocull.rb
+git commit -m "photocull 0.1.0"
+git push
+```
+
+Then anyone can:
+
+```bash
+brew tap lazy-mannn/photocull
+brew install photocull
+```
+
+**Never installed.** The formula resolves dependencies with pip inside a
+virtualenv rather than enumerating them as `resource` blocks — PySide6 and
+mediapipe are large, ship only wheels, and would need regenerating on every
+version bump. That trade-off is precisely what Homebrew says belongs in a
+third-party tap. Whether pip is happy inside `virtualenv_install_with_resources`
+on a real Mac is the open question.
+
+Remember to update `url` and `sha256` in the formula on every release.

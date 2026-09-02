@@ -27,7 +27,30 @@ There is no "delete" anywhere in the program.
 
 ## Install
 
-You need Python 3.11+ and one external tool, `exiftool`.
+### Linux — the easy way
+
+Download **photocull-x86_64.AppImage** from the
+[latest release](https://github.com/lazy-mannn/photocull/releases/latest),
+make it executable, and run it. Nothing else to install:
+
+```bash
+chmod +x photocull-x86_64.AppImage
+./photocull-x86_64.AppImage
+```
+
+It is large (~420MB) because it carries Python, Qt and both face models
+inside it. For the metadata panel you also want `exiftool` from your
+package manager; without it the app still runs and says what is missing.
+
+### Arch Linux
+
+```bash
+yay -S photocull        # once it is on the AUR
+```
+
+### From source — any Linux, or macOS
+
+You need Python 3.11+ and `exiftool`.
 
 | System | System packages |
 |---|---|
@@ -46,11 +69,17 @@ pip install -e .
 photocull
 ```
 
-`libraw` is **not** needed separately — the `rawpy` wheel bundles it.
-Without `exiftool` the app still runs and browses; only the metadata panel
-is unavailable, and it says so.
+Or, without cloning:
 
-Prebuilt packages (AUR, AppImage, macOS) are in [packaging/](packaging/).
+```bash
+pipx install git+https://github.com/lazy-mannn/photocull.git
+```
+
+`libraw` is **not** needed separately — the `rawpy` wheel bundles it.
+
+Packaging recipes for the AUR, the AppImage, a macOS bundle and a Homebrew
+tap are in [packaging/](packaging/), which is honest about how tested each
+one is.
 
 ## Quick start
 
