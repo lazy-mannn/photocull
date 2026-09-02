@@ -1,0 +1,77 @@
+[project]
+name = "photocull"
+version = "0.1.0"
+description = "Fast hotkey-driven photo culling tool for RAW/JPEG photo shoots"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+keywords = ["photography", "raw", "culling", "darktable", "xmp"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS :: MacOS X",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Graphics :: Viewers",
+]
+dependencies = [
+    "PySide6>=6.7",
+    "rawpy>=0.21",
+    "numpy>=1.26",
+    # Load-bearing twice over: image maths throughout, and the DNN module
+    # that runs the YuNet face detector. The headless wheel drops the GUI,
+    # not the networks, so it is enough. FaceDetectorYN landed in 4.5.4.
+    "opencv-python-headless>=4.9",
+    "ImageHash>=4.3",
+    "Pillow>=10.0",
+    "psutil>=5.9",
+    # Ships with the app rather than as an extra. Eye detection stays off by
+    # default and is switched on in settings, but "install another package
+    # first" is not a setting, and a feature nobody can reach without
+    # reading the packaging notes is not shipped. It pulls in
+    # opencv-contrib-python alongside opencv-python-headless; the two
+    # coexist.
+    "mediapipe>=0.10",
+]
+
+[project.optional-dependencies]
+gpu = [
+    "pyopencl>=2024.1",
+]
+dev = [
+    "pytest>=8.0",
+]
+packaging = [
+    "build>=1.0",
+    "setuptools>=68",
+    "wheel",
+]
+
+[project.urls]
+Homepage = "https://github.com/photocull/photocull"
+Source = "https://github.com/photocull/photocull"
+Issues = "https://github.com/photocull/photocull/issues"
+
+[project.scripts]
+photocull = "photocull.main:main"
+
+[project.gui-scripts]
+# The same entry point without a console window, which is what a desktop
+# launcher should use — a photo app that flashes a terminal on start looks
+# broken before it has drawn anything.
+photocull-gui = "photocull.main:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+# The two face models ship inside the package. Together they are under 4MB,
+# and shipping them is what lets eye detection work on a machine that has
+# never been online.
+"photocull" = ["models/*.task", "models/*.onnx"]

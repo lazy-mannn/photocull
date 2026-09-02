@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=photocull
+GenericName=Photo culler
+Comment=Rate, pick and reject a shoot quickly, then hand it to darktable
+Exec=photocull %f
+Terminal=false
+Categories=Graphics;Photography;Viewer;
+MimeType=inode/directory;
+Keywords=photo;cull;raw;rating;

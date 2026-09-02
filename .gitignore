@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Virtualenvs
+env/
+.venv/
+
+# Editors / OS
+.DS_Store
+*.swp
+
+# Working notes, deliberately not published. These are the maintainer's
+# running context — findings, current state, roadmap and session handover.
+# CLAUDE.md carries everything a contributor actually needs.
+HANDOFF.md
+STATUS.md
+NEXT-SESSION.md
+photocull-PLAN.md
