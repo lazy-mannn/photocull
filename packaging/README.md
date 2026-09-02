@@ -6,13 +6,48 @@ Five routes, and this file is honest about how tested each one is.
 |---|---|
 | venv + PyPI wheels | **Works.** This is how it is developed and run. |
 | Wheel (`python -m build --wheel`) | **Works.** Builds, installs, and the face models land inside it. |
-| AUR package (`PKGBUILD`) | Files written, **never built**. `makepkg` needs the release tarball to exist first. |
-| AppImage (`build-appimage.sh`) | Recipe written, **never run to completion**. |
+| AUR package (`PKGBUILD`) | **Builds.** `makepkg` produces a correct package; see the caveat below. |
+| AppImage (`build-appimage.sh`) | **Builds and runs.** 423MB, self-contained, models included. |
 | macOS (`build-macos.sh`) | Recipe written, **never run at all** — there is no Mac here. |
 
-Only the first two have actually been run. Treat the other three as
-starting points that still need someone to sit with them on the target
-system, and please report what they actually did.
+### What "builds and runs" means for the AppImage
+
+`./packaging/build-appimage.sh` was run here to completion and produced a
+423MB `photocull-x86_64.AppImage`. Extracted and exercised, it:
+
+- carries both face models inside it and resolves them with no network,
+- opens the start screen with its folder chooser,
+- pairs, decodes, measures and scores frames, and builds the face detector.
+
+It is large because PySide6 and mediapipe are large; that is the price of a
+single file that needs nothing installed.
+
+**Still unverified:** running it on a machine other than this one, which is
+the entire point of an AppImage. Older glibc, Wayland versus X11 and
+missing system libxcb are the usual first failures. If it starts but shows
+no window, run it with `QT_DEBUG_PLUGINS=1`.
+
+Three bugs were fixed getting it to build, all recorded in the script:
+`python-appimage` no longer takes `--destination`; `usr/bin/python3` is a
+shell wrapper rather than the interpreter, so `-m pip` must use the one
+under `opt/`; and `appimagetool` refuses to pack unless the desktop entry
+names an icon that exists.
+
+### What "builds" means for the AUR package
+
+`makepkg` was run here against a tarball made from the repository with
+`git archive`, using `--nodeps` because the AUR dependencies
+(`python-rawpy`, `python-imagehash`, `python-mediapipe`) are not installed
+on the development machine. It produced a correct `photocull-0.1.0-1-any.pkg.tar.zst`
+containing both face models, the licence, the desktop entry, both launcher
+scripts and the docs.
+
+**What is still unverified:** that those three AUR dependencies resolve and
+build, and that the package runs once installed. `python-mediapipe` in
+particular has never been checked to exist. Do that before publishing.
+
+Once a release tarball exists on the forge, restore the real `source=()`
+line — the local test replaced it.
 
 ## What ships inside the package
 

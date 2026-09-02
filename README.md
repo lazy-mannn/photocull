@@ -745,12 +745,21 @@ by construction (GPUDecoder raising on init is the mechanism).
 
 ## Cross-platform
 
-Nothing in the stack (Python, PySide6, libraw, exiftool, numpy) is
-Arch-specific — `config.default_config_dir()` already branches for
-Linux/Mac/Windows config paths. Development and testing happens on Arch
-first; the honest caveat is Mac/other-distro support means "should work,
-same code path" until it's actually been run there. Packaging (AUR package,
-AppImage, Homebrew formula) is separate work for later, not a rewrite.
+Nothing in the stack (Python, PySide6, libraw, exiftool, numpy, OpenCV) is
+distribution-specific, and `config.default_config_dir()` already branches
+for Linux, macOS and Windows config paths.
+
+Be aware of what has and has not actually been run:
+
+| Platform | State |
+|---|---|
+| Arch Linux | Developed and used here daily. |
+| Other Linux | Same code path; the AppImage exists to cover it. |
+| macOS | **Never run.** Same code path, a build recipe, and nothing more. |
+| Windows | Config paths branch for it; otherwise untried. Qt and the wheels support it, so it is plausible rather than promised. |
+
+If you get it running somewhere new, saying so is genuinely useful — that
+is how the second and third platforms stop being guesses.
 
 ## Packaging
 

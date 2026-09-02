@@ -28,10 +28,13 @@ python -m build --wheel --outdir "$work/dist" "$project_root"
 
 echo "==> creating a python base AppDir (python-appimage)"
 python -m pip install --quiet --upgrade python-appimage
-python -m python_appimage build app \
-  --python-version "$PYTHON_VERSION" \
-  --destination "$work/base" \
-  "$project_root/packaging/appimage-app" || true
+# It writes the image into the working directory and takes no destination
+# flag — that argument existed in an older release and was removed. Build
+# from inside $work so the output lands there.
+( cd "$work" && python -m python_appimage build app \
+    --python-version "$PYTHON_VERSION" \
+    --name photocull \
+    "$project_root/packaging/appimage-app" )
 
 # python-appimage's layouts move between releases; extract whichever base
 # AppImage it produced rather than guessing at the directory it used.
@@ -43,26 +46,23 @@ fi
 ( cd "$work" && "$base_image" --appimage-extract >/dev/null )
 mv "$work/squashfs-root" "$appdir"
 
-echo "==> installing photocull and its dependencies into the AppDir"
-"$appdir/usr/bin/python"* -m pip install --quiet \
-  "$work"/dist/photocull-*.whl
+echo "==> installing photocull into the AppDir"
+# The real interpreter is under opt/. usr/bin/python3 is a shell wrapper
+# that re-execs it, so running *that* with -m pip hands the shell script to
+# Python and fails with a SyntaxError on its first `if`.
+appdir_python="$(echo "$appdir"/opt/python*/bin/python?.*)"
+[ -x "$appdir_python" ] || {
+  echo "no interpreter found under $appdir/opt" >&2; exit 1; }
+"$appdir_python" -m pip install --quiet "$work"/dist/photocull-*.whl
 
 echo "==> adding desktop entry and icon"
 install -Dm644 "$project_root/packaging/photocull.desktop" \
   "$appdir/photocull.desktop"
-# AppImages require an icon next to the desktop file; a generated one keeps
-# the build self-contained rather than depending on an asset that isn't in
-# the repo yet.
-python - "$appdir/photocull.png" <<'PY'
-import sys
-from PIL import Image, ImageDraw
-size = 256
-image = Image.new("RGBA", (size, size), (24, 24, 28, 255))
-draw = ImageDraw.Draw(image)
-draw.rounded_rectangle((28, 48, 228, 208), radius=16, outline=(232, 232, 238, 255), width=6)
-draw.ellipse((104, 104, 152, 152), outline=(240, 205, 120, 255), width=8)
-image.save(sys.argv[1])
-PY
+# appimagetool refuses to pack without the icon the desktop file names, so
+# it is a committed file rather than something generated at build time.
+install -Dm644 "$project_root/packaging/photocull.png" "$appdir/photocull.png"
+install -Dm644 "$project_root/packaging/photocull.png" \
+  "$appdir/usr/share/icons/hicolor/256x256/apps/photocull.png"
 ln -sf photocull.png "$appdir/.DirIcon"
 
 cat > "$appdir/AppRun" <<'APPRUN'
@@ -72,7 +72,7 @@ export PATH="$here/usr/bin:$PATH"
 export LD_LIBRARY_PATH="$here/usr/lib:${LD_LIBRARY_PATH:-}"
 # Qt inside an AppImage cannot find its platform plugins without this.
 export QT_PLUGIN_PATH="$(echo "$here"/opt/python*/lib/python*/site-packages/PySide6/Qt/plugins)"
-exec "$here"/opt/python*/bin/python* -m photocull.main "$@"
+exec "$here"/opt/python*/bin/python?.* -m photocull.main "$@"
 APPRUN
 chmod +x "$appdir/AppRun"
 
@@ -87,7 +87,13 @@ else
     chmod +x "$tool"
   fi
 fi
-ARCH=x86_64 "$tool" "$appdir" "$work/photocull-x86_64.AppImage"
+# --appimage-extract-and-run avoids needing FUSE, which plenty of systems
+# (containers especially) do not have.
+if [ "$tool" != "appimagetool" ]; then
+  ARCH=x86_64 "$tool" --appimage-extract-and-run "$appdir" "$work/photocull-x86_64.AppImage"
+else
+  ARCH=x86_64 "$tool" "$appdir" "$work/photocull-x86_64.AppImage"
+fi
 
 echo
 echo "built: $work/photocull-x86_64.AppImage"
