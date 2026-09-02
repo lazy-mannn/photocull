@@ -39,7 +39,7 @@ You need Python 3.11+ and one external tool, `exiftool`.
 Then:
 
 ```bash
-git clone https://github.com/photocull/photocull.git
+git clone https://github.com/lazy-mannn/photocull.git
 cd photocull
 python -m venv env && source env/bin/activate
 pip install -e .

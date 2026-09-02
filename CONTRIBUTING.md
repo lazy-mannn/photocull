@@ -7,7 +7,7 @@ rather than to code, [TESTING.md](TESTING.md) is the friendlier door.
 ## Getting a working checkout
 
 ```bash
-git clone https://github.com/photocull/photocull.git
+git clone https://github.com/lazy-mannn/photocull.git
 cd photocull
 python -m venv env && source env/bin/activate
 pip install -e ".[dev]"

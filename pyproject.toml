@@ -50,9 +50,9 @@ packaging = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/photocull/photocull"
-Source = "https://github.com/photocull/photocull"
-Issues = "https://github.com/photocull/photocull/issues"
+Homepage = "https://github.com/lazy-mannn/photocull"
+Source = "https://github.com/lazy-mannn/photocull"
+Issues = "https://github.com/lazy-mannn/photocull/issues"
 
 [project.scripts]
 photocull = "photocull.main:main"

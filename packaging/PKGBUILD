@@ -1,10 +1,10 @@
-# Maintainer: photocull
+# Maintainer: lazy-mannn <p3sh0tr4mv4y4 at gmail dot com>
 pkgname=photocull
 pkgver=0.1.0
 pkgrel=1
 pkgdesc="Fast hotkey-driven photo culling for RAW/JPEG shoots"
 arch=('any')
-url="https://github.com/photocull/photocull"
+url="https://github.com/lazy-mannn/photocull"
 license=('GPL-3.0-or-later')
 
 # Distro packages rather than the PyPI wheels the venv install uses.
