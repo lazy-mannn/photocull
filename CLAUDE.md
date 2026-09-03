@@ -99,6 +99,27 @@ Both face models ship inside the package too, so **photocull makes no
 network requests at all** in normal use. If you add one, that is a decision
 to take deliberately and to document here.
 
+**The UI font ships as well**, in `src/photocull/fonts/` — Noto Sans
+Regular and Bold, under the SIL Open Font License 1.1, whose text travels
+with them as the licence requires. It is not decoration. The app used to
+draw in whatever font the desktop handed Qt, and a user on a minimal
+install reported the result: `sans-serif` and `monospace` are fontconfig
+*aliases*, not fonts, so on a machine whose aliases point somewhere
+unhelpful every figure in the panel renders at 10-12px in something
+unreadable, and nothing in the app can tell that it happened. Never put a
+generic family back into the stylesheet; the test
+`test_the_stylesheet_asks_for_no_generic_family` fails if you do.
+
+Noto Sans specifically, because it is narrower than the alternatives at the
+same size — which is the difference between a lens name fitting the side
+panel and widening it.
+
+`theme.apply_theme()` sets the family in **both** places, and both are
+needed: `QApplication.setFont` is what `QFontMetrics(QApplication.font())`
+in `ui/panel_widgets.py` measures for eliding, and the stylesheet is what
+the widgets Qt styles through it inherit. Setting one leaves the panel
+eliding to a width it is not drawn at.
+
 Python packages go in a virtualenv:
 
 ```bash
@@ -181,6 +202,39 @@ Match the surrounding code. Specifically:
 - Domain errors, not library errors: raise `DecodeError`, never let a
   `rawpy.LibRaw*` exception reach the UI.
 
+## The terminal is an interface too
+
+photocull is a GUI, and it is still started from a shell often enough that
+it has to behave like a program.
+
+**`Ctrl+C` must quit, and making it work is not obvious.** `signal.signal`
+alone looks like it should be enough and is not: Python runs a signal
+handler between bytecodes, and while Qt waits for events it is inside C++
+with no bytecodes to run, so SIGINT sits pending until the user happens to
+move the mouse — on an idle window, never. That was shipped in v0.1.0 and
+reported by a user. `main.install_signal_handlers` is the way out:
+`signal.set_wakeup_fd` has the C-level handler write into a socket, which
+wakes the event loop, and the `QSocketNotifier` callback is Python, which
+is the bytecode the pending handler needs. **Keep the returned objects
+alive** — collecting the socket pair closes the write end and disarms all
+of it, silently.
+
+The handler closes the windows before exiting, so the workers stop and the
+panel width is written, and it sets `setQuitOnLastWindowClosed(False)`
+first because closing the last window makes Qt call `quit()`, which is
+`exit(0)`, which would race the real exit code and usually win.
+
+`tests/test_cli.py` sends the signal from **another process** on purpose.
+Raising it in-process proves nothing: Python would run the handler on the
+very next bytecode, which is the one case that always worked.
+
+**Qt's own arguments are deliberately not forwarded to QApplication.**
+Passing argv through means a mistyped option is swallowed instead of
+reported, and everything Qt's flags do has an environment variable that
+does the same job. Bad arguments go to stderr and exit 2; that is
+`parser.error`, and it replaced a `print()` to stdout with exit 1 that a
+caller could not tell apart from a real failure.
+
 ## Changing a default is a migration
 
 `load_settings()` writes the whole settings file on first run, so every
@@ -217,6 +271,22 @@ on where the user last clicked. Set `NoFocus` on anything you add there;
 
 Only the image view and the tag filter box are exempt, and the filter box
 is a real text field.
+
+**The keymap is a table, not a chain of `elif`s.** `KEY_BINDINGS` in
+`ui/main_window.py` maps an exact `(Ctrl, Shift, key)` triple to what it
+does. The chain it replaced worked, but only because its branches were in
+the right order — `Ctrl+Shift+Z` restores rejects and plain `Z` zooms, and
+it got that right by testing the modified one first, with nothing saying
+so. It was also loose in the other direction: `Ctrl+S` was tested as
+"Control held and S", so `Ctrl+Shift+S` wrote every score too.
+
+Two things to know before adding a key. `_build_keymap()` refuses two
+bindings for one combination, so an appended duplicate fails at import
+rather than silently shadowing. And `shift=None` means *do not consult the
+modifier*, which is not a nicety: Qt folds Shift into the key code for
+characters that need it — `+` arrives as `Key_Plus` with Shift held, `?` as
+`Key_Question`, `_` as `Key_Underscore` — so a binding for those that
+required Shift to be absent could never match at all.
 
 ## The side panel is a column, not a negotiation
 
