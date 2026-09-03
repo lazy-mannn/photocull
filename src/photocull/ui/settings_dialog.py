@@ -534,8 +534,8 @@ class SettingsDialog(QDialog):
             "minutes rather than seconds. It runs in the background and you "
             "can keep culling while it does, or start it and walk away.\n\n"
             "Nothing is written to disk and no original is touched. The "
-            "results live in this session and feed the review queue; Ctrl+S "
-            "is still the only thing that puts a score in a sidecar."
+            "results live in this session and feed the review queue until "
+            "you press Ctrl+S."
         ))
         buttons_row = QWidget()
         buttons_layout = QHBoxLayout(buttons_row)
