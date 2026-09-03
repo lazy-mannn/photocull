@@ -15,8 +15,8 @@ class Photocull < Formula
 
   desc "Fast keyboard-driven photo culling for RAW/JPEG shoots"
   homepage "https://github.com/lazy-mannn/photocull"
-  url "https://github.com/lazy-mannn/photocull/archive/v0.1.0.tar.gz"
-  sha256 "7bc94f3dde22871cefbbd210728845b7d40c2b63037c069a8326e9bea96ed8c7"
+  url "https://github.com/lazy-mannn/photocull/archive/v0.1.1.tar.gz"
+  sha256 "ff256b8a8d6dea5540bba476edca212b8be4b4d027848435b03556e3b7b19b44"
   license "GPL-3.0-or-later"
   head "https://github.com/lazy-mannn/photocull.git", branch: "main"
 
