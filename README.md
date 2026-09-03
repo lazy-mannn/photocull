@@ -465,8 +465,8 @@ than seconds. Press it again to stop; press it once more to carry on from
 where it stopped, since frames already screened are skipped.
 
 It runs in the background, nothing freezes, and **nothing is written**: the
-results live in the session and feed the queue, and `Ctrl+S` is still the
-only thing that puts a score in a sidecar. The status bar counts frames
+results live in the session and feed the queue until you press `Ctrl+S`.
+The status bar counts frames
 while it runs and afterwards says how much of the folder it covered,
 because that is what the queue is now judging. Any frame it reached says
 `· from the RAW` on the Review row beside the picture.
@@ -514,9 +514,9 @@ turns "which frame is sharpest" into "which frame nailed the eye".
 
 ## Eye-open detection (optional)
 
-Off by default, and the only part of photocull that touches the network: it
-downloads two small model files the first time it runs and keeps them in
-the config directory. Turn it on in settings.
+Off by default because it costs time on every frame, not because anything
+is missing: both model files ship inside the package. Turn it on in
+settings.
 
 It scores whether the subject blinked — following the *more closed* eye,
 since one shut eye spoils a portrait — and gives burst ranking a subject
@@ -526,8 +526,8 @@ everything else; what it costs depends on **search depth**, below.
 ### Two models, and which does what
 
 Faces are found by **YuNet** (228KB, from the OpenCV model zoo) and their
-eyes are scored by **MediaPipe Face Landmarker** (3.7MB). Both download
-once, on first use, then live in the config directory.
+eyes are scored by **MediaPipe Face Landmarker** (3.7MB). Both ship inside
+the package, so nothing is fetched and nothing is left to go missing.
 
 The split matters. MediaPipe's own face finder is built for selfie
 distance: it squashes the frame to 128x128, so what decides whether a face
@@ -606,13 +606,13 @@ orientation tag hands the detector portraits still in sensor orientation.
 A face found *upside down* is a known sharp edge — it can score as
 blinking. See [TESTING.md](TESTING.md).
 
-`mediapipe` and `opencv` both ship with the app, so there is nothing extra
-to install. Detection is still off until you switch it on, because the two
-model files download the first time it runs — 3.7MB from Google's CDN and
-228KB from the OpenCV model zoo — and those are the only requests this app
-ever makes. Both are needed: one finds the faces, the other scores them.
-Without either, or without a network, frames simply get no eye score and
-are judged on everything else.
+`mediapipe` and `opencv` both ship with the app, and so do both model
+files — 3.7MB for the landmarker, 228KB for the detector — so there is
+nothing to install and **photocull makes no network requests at all**.
+Detection is off until you switch it on because it costs time on every
+frame, not because anything needs fetching. Both models are needed: one
+finds the faces, the other scores their eyes. A frame where no face is
+found simply gets no eye score and is judged on everything else.
 
 ## Rotating a frame
 
@@ -751,21 +751,32 @@ src/photocull/
     xmp.py                 # sidecar read/write (the darktable handoff point)
     exif.py                  # exiftool wrapper — full EXIF, AF point, capture time
   reject.py                   # the one operation that moves originals — explicit, reversible
+  measure.py                   # decode one frame and measure it — the single pipeline
+  scan.py                       # the headless run: --scan, its output and its writes
+  models/                        # YuNet + MediaPipe Face Landmarker, shipped
+  fonts/                          # Noto Sans, shipped — see "the font" below
   ui/
-    main_window.py           # view order, hotkey loop, panel wiring
-    prefetch.py               # threaded preview + full-res decode, measurement, LRU-cached
-    image_view.py              # fit view, 1:1 zoom with pan, clipping overlay, burst badge
-    histogram.py                # RGB histogram widget + clipping readout
-    metadata_panel.py            # headline EXIF fields + expandable full tag dump
-    settings_dialog.py            # the knobs worth changing mid-cull
-    shortcuts.py                   # the keymap, in one place
-    help_dialog.py                  # F1 overlay, rendered from shortcuts.py
-  main.py                            # entry point
+    main_window.py                 # view order, the keymap table, panel wiring
+    prefetch.py                     # threads, LRU cache, and the window's warm-ahead
+    session.py                       # swaps between start screen and culling window
+    image_view.py                     # fit view, 1:1 zoom, clipping overlay, burst badge
+    histogram.py                       # the histogram widget (the maths is in scoring/)
+    metadata_panel.py                   # headline EXIF fields + expandable tag dump
+    settings_dialog.py                   # the knobs worth changing mid-cull
+    shortcuts.py                          # the documented keys and concept notes
+    help_dialog.py                         # F1 overlay, rendered from shortcuts.py
+  main.py                                   # argument parsing, signals, and the dispatch
 ```
+
+`measure.py` sits above `ui/` deliberately. The window runs it on a worker
+thread and `--scan` runs it in a thread pool, and there is exactly one copy
+so a frame's numbers cannot depend on which pass produced them — importing
+it must not pull in Qt, or a scan on a machine with no display libraries
+would fail on an import it never needed.
 
 Every module below `ui/` is UI-independent and unit-testable without a
 display or real camera files. The UI modules are tested too, against a fake
-decoder and Qt's offscreen platform, so the whole suite (`tests/`, 94
+decoder and Qt's offscreen platform, so the whole suite (`tests/`, 257
 passing) runs headless. Tests needing PySide6/rawpy skip cleanly when those
 aren't installed.
 
@@ -797,6 +808,34 @@ The fix is held in place by tests over the reported geometry (`FakeSizes`)
 and, for the orientation half, by a generated JPEG carrying a real EXIF
 Orientation tag.
 
+## The font, and why a photo app ships one
+
+photocull never used to choose a font: it drew in whatever the desktop
+handed Qt, and the one family it named in its stylesheet was `monospace`.
+Neither `monospace` nor `sans-serif` is a font. They are fontconfig
+*aliases*, so what they resolve to is a property of the machine — and on a
+minimal install whose aliases point at a bitmap face, every figure in the
+side panel renders unreadably at the 10-12px this interface uses, with
+nothing in the app able to detect that it happened.
+
+Noto Sans Regular and Bold now ship in `src/photocull/fonts/` under the
+SIL Open Font License 1.1, whose text travels with them. Behind them is a
+stack of real family names, so a distro build that strips the files still
+gets something sane, and no generic family appears anywhere — a test fails
+if one comes back.
+
+Noto Sans in particular because it is narrower than the alternatives at the
+same size, which is the difference between a long lens name fitting the
+side panel and widening it under the cursor. It covers Latin, Greek and
+Cyrillic; Qt falls back per glyph to the system for anything outside that,
+so a filename in another script still draws.
+
+`theme.apply_theme()` sets the family in two places on purpose.
+`QApplication.setFont` is what the side panel measures with `QFontMetrics`
+when it decides where to elide, and the stylesheet is what Qt-styled
+widgets inherit. Setting only one leaves the panel eliding to a width it is
+not drawn at.
+
 ## Background prefetch (why browsing stays fast)
 
 A preview decode measures ~140ms per 20MP NEF, so nothing decodes on the UI
@@ -807,7 +846,7 @@ rather than blocking. Results are addressed by index, so a decode that
 lands after you've moved on is cached rather than painted.
 
 The histogram, clipping masks, painted overlay, sharpness score and
-perceptual hash are all computed in the same worker — about 70ms of numpy
+perceptual hash are all computed in `measure.py` on that same worker — about 70ms of numpy
 and OpenCV per frame. Small next to a decode, but on the UI thread it was
 enough to make arrowing through *already cached* frames stutter. The
 keypress handler now costs 0.32ms warm, against 160ms before the move.

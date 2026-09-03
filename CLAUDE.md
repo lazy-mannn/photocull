@@ -276,11 +276,12 @@ both have been silently undone for the only person who had ever run it.
 ## Threading
 
 **The UI thread never decodes and never does image maths.** Preview
-decoding, histogram computation and clipping measurement all run in
-`ui/prefetch.py` workers. This is the project's main performance
-invariant — the measured cost of breaking it is 160ms of freeze per
-keypress. If you add a per-frame computation, it goes in the worker and
-gets cached on `PreviewResult`.
+decoding, histogram computation and clipping measurement all happen in
+`measure.measure_frame`, run on `ui/prefetch.py` workers. This is the
+project's main performance invariant — the measured cost of breaking it is
+160ms of freeze per keypress. If you add a per-frame computation, it goes
+in `measure_frame` and gets cached on `PreviewResult`, which also means the
+headless scan gets it for free.
 
 Rotation follows the same rule from the other direction: it is applied to
 the viewport-sized crop, never to the source array, because a `rot90` copy
@@ -372,6 +373,53 @@ turned twice.
 Sidecar writes go through `xmp.update_sidecar()`, which is read-modify-write.
 Writing a fresh `SidecarData` silently resets fields you did not set — that
 was a real bug where starring a frame and then rejecting it erased the stars.
+
+## Before you release
+
+**A tag is immutable and a 443MB artifact is not cheap to re-cut, so the
+prose gets swept before the tag, not after.**
+
+This exists because 0.1.1 shipped with the help window still saying
+"Ctrl+S is still the only thing that puts a score in a sidecar" — which
+`--scan --write-scores`, added in that same release, had just made false.
+Everything mechanical had been checked: the suite, pyflakes, the
+AppImage's own `--version`, `--scan` and Ctrl+C run *inside the package*,
+`makepkg` against the published tarball. Nothing had checked what the
+program says about itself. "The app must never lie about what is on
+screen" is the first rule in this file, and a release is exactly when it
+gets broken.
+
+In order:
+
+1. **Sweep for sentences the change made false.** Anything new that
+   writes, moves, measures or finds something invalidates the claims about
+   what used to be the only thing that did. Exclusivity is the tell:
+
+   ```bash
+   grep -rn "only thing\|only way\|nothing else\|the only\|always\|never" \
+     src/photocull/ui/shortcuts.py src/photocull/ui/*.py README.md
+   ```
+
+2. **Anything the app itself says.** `ui/shortcuts.py` is the help window
+   and the concept notes; the start screen has a footer; every panel value
+   has a `tip()`. A feature nobody can discover from inside the app is
+   half-shipped, and a tooltip describing the old behaviour is worse than
+   no tooltip.
+
+3. **Every document that describes structure.** README's architecture
+   tree, the rules in this file that name a module, `packaging/README.md`'s
+   claims about what was built and what is untested. A moved module leaves
+   all three stale and none of them fail a test.
+
+4. **Numbers in prose.** Test counts, version strings, file sizes. The
+   README said "94 passing" for months.
+
+5. **Then the mechanical checks**, which are necessary and were never the
+   problem: `pytest -q`, `pyflakes`, build the artifact and run the
+   *actual fixes inside it* rather than trusting the source tree, and
+   `makepkg` against the published tarball once the tag exists.
+
+Steps 1 to 4 are the ones that get skipped under momentum. Do them first.
 
 ## Commits
 

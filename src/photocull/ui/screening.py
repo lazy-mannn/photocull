@@ -22,7 +22,7 @@ resolution — measuring one frame at 6000px and its neighbour at 2560px
 would put two numbers that cannot be compared into one threshold.
 
 **Nothing is written.** The results live in memory and feed the review
-queue; Ctrl+S is still the only thing that puts a score in a sidecar.
+queue; nothing reaches a sidecar until Ctrl+S.
 
 **The pixels are offered to the browsing cache on the way past.** They cost
 700ms each to make and the preview cache is keyed by source, so a frame

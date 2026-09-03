@@ -128,7 +128,9 @@ class StartScreen(QWidget):
 
         footer = QLabel(
             "You can also drop a folder here, or pass one on the command "
-            "line: photocull /path/to/a/shoot"
+            "line: photocull /path/to/a/shoot — and photocull --help "
+            "lists the rest, including measuring a shoot without "
+            "opening it."
         )
         footer.setProperty("role", "settings-note")
         footer.setWordWrap(True)

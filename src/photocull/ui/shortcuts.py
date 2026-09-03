@@ -142,7 +142,7 @@ CONCEPT_NOTES: list[tuple[str, str, str]] = [
      "It is slow — about six times the work per frame — so it is built to "
      "be started and left alone. Nothing freezes, nothing is written to "
      "disk, and no original is touched: the results live in this session "
-     "and Ctrl+S is still the only thing that puts a score in a sidecar.\n\n"
+     "until you press Ctrl+S.\n\n"
      "While it runs, the status bar counts frames done. Afterwards it says "
      "how much of the folder was screened, because that is what the queue "
      "is now judging — and any frame it covered says \"from the RAW\" on "
