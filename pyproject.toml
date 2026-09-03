@@ -1,6 +1,6 @@
 [project]
 name = "photocull"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Fast hotkey-driven photo culling tool for RAW/JPEG photo shoots"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -66,6 +66,9 @@ photocull-gui = "photocull.main:main"
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+version = {attr = "photocull.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]

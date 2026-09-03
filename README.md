@@ -112,6 +112,7 @@ To change shoots without closing the app, press **`Ctrl+O`** or click
 ```bash
 photocull                     # the start screen: recents, a folder chooser, or drop one on it
 photocull /path/to/a/shoot    # straight in
+photocull --help              # every option, with what it does
 ```
 
 **To change shoots without closing the app**, press `Ctrl+O` or click
@@ -132,6 +133,30 @@ the photograph — and a **normal window** with its title bar, minimise and
 close. Both that choice and the side panel's width are remembered, and they
 are written on their own: a threshold you were only trying out live does
 not get saved with them.
+
+### From a terminal
+
+It behaves like any other command-line program, because a photo tool that
+does not is a photo tool you cannot put in a script or a keyboard launcher.
+
+| | |
+|---|---|
+| `-h`, `--help` | The options, and what they do |
+| `-V`, `--version` | The version, and nothing else |
+| `--fullscreen`, `--windowed` | How to open this once, leaving the saved setting alone |
+| `FOLDER` | The shoot to open; omit it for the start screen |
+
+**`Ctrl+C` quits**, the way it does in everything else started from a
+shell. A second one is handed back to the kernel, so a wedged shutdown is
+still interruptible. `SIGTERM` does the same thing, which is what a session
+manager sends on log-out. Either way the exit code is the shell's usual
+`128 + signal`, so `130` for `Ctrl+C`.
+
+Bad arguments go to stderr and exit `2`; a clean quit exits `0`. Qt's own
+options are not accepted on the command line — a mistyped one would be
+swallowed rather than reported — so reach them through the environment
+instead: `QT_QPA_PLATFORM` to force a display backend, `QT_SCALE_FACTOR` to
+scale the interface.
 
 ### What it reads
 
