@@ -1403,3 +1403,78 @@ def test_the_shoot_bar_does_not_widen_the_side_panel(qt_app, tmp_path, monkeypat
     # …and the full name is still what the label reports, so nothing that
     # reads it sees the truncation.
     assert window.shoot_name.text().startswith("a folder name long enough")
+
+
+# ---- the keymap --------------------------------------------------------
+
+class _SilentDialog:
+    """Stands in for HelpDialog. The real one is modal, and `exec()` in a
+    test blocks the suite rather than failing it."""
+
+    def __init__(self, _parent):
+        pass
+
+    def exec(self):
+        return 0
+
+
+def test_no_two_bindings_can_claim_the_same_combination(monkeypatch):
+    """The duplicate guard, exercised. The table is the sort of thing a new
+    key gets appended to, and a silently overwritten binding is a key that
+    stops working with nothing on screen to say why."""
+    from photocull.ui import main_window
+
+    monkeypatch.setattr(main_window, "KEY_BINDINGS", main_window.KEY_BINDINGS + (
+        main_window.Binding((Qt.Key.Key_S,), lambda w: None, control=True),
+    ))
+    with pytest.raises(AssertionError):
+        main_window._build_keymap()
+
+
+def test_characters_that_need_shift_still_reach_their_binding(
+        qt_app, tmp_path, monkeypatch):
+    """`+`, `_` and `?` are typed with Shift held, and Qt has already folded
+    that into the key code. A binding that required Shift to be absent — the
+    default for every other entry — could never match one of them."""
+    from photocull.ui import main_window
+
+    monkeypatch.setattr(main_window, "HelpDialog", _SilentDialog)
+    window, _ = _build(tmp_path, monkeypatch, count=2)
+    _settle(window)
+
+    shift = Qt.KeyboardModifier.ShiftModifier
+    for key in (Qt.Key.Key_Plus, Qt.Key.Key_Underscore, Qt.Key.Key_Question):
+        event = QKeyEvent(QKeyEvent.Type.KeyPress, key, shift, "")
+        assert window._handle_key(event), f"{key} was not handled with Shift held"
+    window.close()
+
+
+def test_adding_shift_does_not_get_you_the_unshifted_action(
+        qt_app, tmp_path, monkeypatch):
+    """Ctrl+S writes every score. Ctrl+Shift+S is not a binding at all, and
+    used to run it anyway: the old chain asked "is Control held and is this
+    S", which Ctrl+Shift+S also answers yes to."""
+    window, _ = _build(tmp_path, monkeypatch, count=2)
+    _settle(window)
+
+    calls = []
+    monkeypatch.setattr(window, "_write_all_scores", lambda: calls.append(1))
+    control = Qt.KeyboardModifier.ControlModifier
+    _press(window, Qt.Key.Key_S, control)
+    assert calls == [1]
+    _press(window, Qt.Key.Key_S, control | Qt.KeyboardModifier.ShiftModifier)
+    assert calls == [1], "Ctrl+Shift+S is not bound and must do nothing"
+    window.close()
+
+
+def test_control_and_a_digit_is_not_a_rating(qt_app, tmp_path, monkeypatch):
+    """Someone holding Control is reaching for a shortcut, not rating the
+    frame — so a digit that arrives with it must not write a sidecar."""
+    window, _ = _build(tmp_path, monkeypatch, count=2)
+    _settle(window)
+
+    _press(window, Qt.Key.Key_3, Qt.KeyboardModifier.ControlModifier, text="3")
+    assert read_sidecar(tmp_path / "IMG_0000.NEF").rating == 0    # unrated
+    _press(window, Qt.Key.Key_3, text="3")
+    assert read_sidecar(tmp_path / "IMG_0000.NEF").rating == 3
+    window.close()

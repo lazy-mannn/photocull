@@ -19,7 +19,8 @@ that pair of braces.
 """
 from __future__ import annotations
 
-from dataclasses import replace
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from pathlib import Path
 
@@ -65,6 +66,110 @@ from photocull.ui.theme import PANEL, TEXT_DIM, tip
 # is a viewer, and a viewer holding the arrow keys is the bug this list
 # exists to prevent.
 TEXT_ENTRY_WIDGETS = (QLineEdit, QAbstractSpinBox, QComboBox, QTextEdit, QPlainTextEdit)
+
+
+@dataclass(frozen=True)
+class Binding:
+    """One key combination and what it does.
+
+    `shift=None` means the modifier is not consulted, and it is not a
+    shortcut for "either". Qt has already folded Shift into the key code
+    for characters that need it — `+` arrives as Key_Plus with Shift held,
+    `?` as Key_Question, `_` as Key_Underscore — so a binding for those
+    that insisted Shift be *absent* could never match at all.
+    """
+    keys: tuple[Qt.Key, ...]
+    action: Callable[[MainWindow], None]
+    control: bool = False
+    shift: bool | None = False
+
+
+# The keymap, as a table.
+#
+# It was a chain of thirty `elif`s, which worked, but only because the
+# branches happened to be in the right order: `Ctrl+Shift+Z` restores
+# rejects and plain `Z` zooms, and the chain got that right by testing the
+# modified one first. Nothing said so, and a branch added in the wrong
+# place would have silently shadowed another. Matching an exact
+# (Ctrl, Shift, key) triple cannot go wrong that way, and it also fixed the
+# looser half of the old behaviour: `Ctrl+S` was tested as "Control held
+# and S", so `Ctrl+Shift+S` wrote every score too.
+KEY_BINDINGS: tuple[Binding, ...] = (
+    # Acting on the cull. All of these touch files, so all of them are
+    # deliberately awkward to hit by accident.
+    Binding((Qt.Key.Key_S,), lambda w: w._write_all_scores(), control=True),
+    Binding((Qt.Key.Key_X,), lambda w: w._move_rejects(), control=True, shift=True),
+    Binding((Qt.Key.Key_Z,), lambda w: w._restore_rejects(), control=True, shift=True),
+    Binding((Qt.Key.Key_R,), lambda w: w._commit_rotations(), control=True, shift=True),
+    Binding((Qt.Key.Key_U,), lambda w: w._undo_committed_rotations(),
+            control=True, shift=True),
+    Binding((Qt.Key.Key_A,), lambda w: w._toggle_screening(), control=True, shift=True),
+
+    # Fixing and tuning.
+    Binding((Qt.Key.Key_T,), lambda w: w._calibrate_blur_threshold(), control=True),
+    Binding((Qt.Key.Key_BracketLeft,), lambda w: w._rotate(-1), control=True),
+    Binding((Qt.Key.Key_BracketRight,), lambda w: w._rotate(1), control=True),
+    Binding((Qt.Key.Key_Comma,), lambda w: w._open_settings()),
+
+    # Rating and flags. Digits are not here: they are read from the event's
+    # text so that 0-9 stay one rule rather than ten entries.
+    Binding((Qt.Key.Key_P,), lambda w: w._flag("pick")),
+    Binding((Qt.Key.Key_X,), lambda w: w._flag("reject")),
+
+    # Moving around.
+    Binding((Qt.Key.Key_Right,), lambda w: w._advance(1)),
+    Binding((Qt.Key.Key_Left,), lambda w: w._advance(-1)),
+    Binding((Qt.Key.Key_Home,), lambda w: w._advance(-len(w.order))),
+    Binding((Qt.Key.Key_End,), lambda w: w._advance(len(w.order))),
+    Binding((Qt.Key.Key_BracketLeft,), lambda w: w._jump_burst(-1)),
+    Binding((Qt.Key.Key_BracketRight,), lambda w: w._jump_burst(1)),
+    Binding((Qt.Key.Key_B,), lambda w: w._jump_to_best_of_burst()),
+    Binding((Qt.Key.Key_R,), lambda w: w._toggle_review_mode()),
+
+    # Looking closely.
+    Binding((Qt.Key.Key_Z,), lambda w: w._toggle_zoom()),
+    Binding((Qt.Key.Key_J,), lambda w: w._toggle_overlay()),
+    Binding((Qt.Key.Key_C,), lambda w: w.view.recenter()),
+    Binding((Qt.Key.Key_Plus, Qt.Key.Key_Equal), lambda w: w._zoom_by(1), shift=None),
+    Binding((Qt.Key.Key_Minus, Qt.Key.Key_Underscore),
+            lambda w: w._zoom_by(-1), shift=None),
+    Binding((Qt.Key.Key_Left,), lambda w: w.view.pan_by(-PAN_STEP_FRACTION, 0),
+            shift=True),
+    Binding((Qt.Key.Key_Right,), lambda w: w.view.pan_by(PAN_STEP_FRACTION, 0),
+            shift=True),
+    Binding((Qt.Key.Key_Up,), lambda w: w.view.pan_by(0, -PAN_STEP_FRACTION),
+            shift=True),
+    Binding((Qt.Key.Key_Down,), lambda w: w.view.pan_by(0, PAN_STEP_FRACTION),
+            shift=True),
+
+    # Window.
+    Binding((Qt.Key.Key_O,), lambda w: w.open_folder_requested.emit(), control=True),
+    Binding((Qt.Key.Key_F11,), lambda w: w._toggle_fullscreen()),
+    Binding((Qt.Key.Key_F1, Qt.Key.Key_Question), lambda w: HelpDialog(w).exec(),
+            shift=None),
+    Binding((Qt.Key.Key_Escape,), lambda w: w._handle_escape()),
+)
+
+
+def _build_keymap() -> dict[tuple[bool, bool | None, Qt.Key], Binding]:
+    """Index the table, refusing to let two bindings claim one combination.
+
+    The duplicate check is the point. The table is the sort of thing a new
+    key gets appended to, and a silent overwrite here is a key that stops
+    working with nothing to show for it — which is exactly the failure the
+    `elif` chain could have had.
+    """
+    keymap: dict[tuple[bool, bool | None, Qt.Key], Binding] = {}
+    for binding in KEY_BINDINGS:
+        for key in binding.keys:
+            combination = (binding.control, binding.shift, key)
+            if combination in keymap:
+                raise AssertionError(f"two bindings claim {combination}")
+            keymap[combination] = binding
+    return keymap
+
+
+KEYMAP = _build_keymap()
 
 # Full decodes are ~700ms and ~72MB on a 24MP body. Kicking one off the instant you land
 # on a frame would queue one per keypress while arrowing; waiting for the
@@ -1660,77 +1765,20 @@ class MainWindow(QMainWindow):
     def _handle_key(self, event: QKeyEvent) -> bool:
         """Act on one key. Returns whether it was ours."""
         key = event.key()
-        text = event.text()
         modifiers = event.modifiers()
         control = bool(modifiers & Qt.KeyboardModifier.ControlModifier)
         shift = bool(modifiers & Qt.KeyboardModifier.ShiftModifier)
 
-        if control and key == Qt.Key.Key_S:
-            self._write_all_scores()
-        elif control and shift and key == Qt.Key.Key_X:
-            self._move_rejects()
-        elif control and shift and key == Qt.Key.Key_R:
-            self._commit_rotations()
-        elif control and shift and key == Qt.Key.Key_U:
-            self._undo_committed_rotations()
-        elif control and shift and key == Qt.Key.Key_Z:
-            self._restore_rejects()
-        elif control and shift and key == Qt.Key.Key_A:
-            self._toggle_screening()
-        elif control and key == Qt.Key.Key_T:
-            self._calibrate_blur_threshold()
-        elif control and key == Qt.Key.Key_O:
-            self.open_folder_requested.emit()
-        elif key == Qt.Key.Key_F11:
-            self._toggle_fullscreen()
-        elif control and key == Qt.Key.Key_BracketLeft:
-            self._rotate(-1)
-        elif control and key == Qt.Key.Key_BracketRight:
-            self._rotate(1)
-        elif shift and key in (Qt.Key.Key_Left, Qt.Key.Key_Right,
-                               Qt.Key.Key_Up, Qt.Key.Key_Down):
-            step = PAN_STEP_FRACTION
-            dx = -step if key == Qt.Key.Key_Left else step if key == Qt.Key.Key_Right else 0
-            dy = -step if key == Qt.Key.Key_Up else step if key == Qt.Key.Key_Down else 0
-            self.view.pan_by(dx, dy)
-        elif key in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
-            self._zoom_by(1)
-        elif key in (Qt.Key.Key_Minus, Qt.Key.Key_Underscore):
-            self._zoom_by(-1)
-        elif text.isdigit():
+        # Ten ratings from one rule. Guarded on Control because a digit
+        # pressed with it is somebody reaching for a shortcut this window
+        # does not have, not a rating.
+        text = event.text()
+        if not control and text.isdigit():
             self._rate(int(text))
-        elif key == Qt.Key.Key_P:
-            self._flag("pick")
-        elif key == Qt.Key.Key_X:
-            self._flag("reject")
-        elif key == Qt.Key.Key_Z:
-            self._toggle_zoom()
-        elif key == Qt.Key.Key_J:
-            self._toggle_overlay()
-        elif key == Qt.Key.Key_C:
-            self.view.recenter()
-        elif key == Qt.Key.Key_R:
-            self._toggle_review_mode()
-        elif key == Qt.Key.Key_B:
-            self._jump_to_best_of_burst()
-        elif key == Qt.Key.Key_BracketLeft:
-            self._jump_burst(-1)
-        elif key == Qt.Key.Key_BracketRight:
-            self._jump_burst(1)
-        elif key == Qt.Key.Key_Right:
-            self._advance(1)
-        elif key == Qt.Key.Key_Left:
-            self._advance(-1)
-        elif key == Qt.Key.Key_Home:
-            self._advance(-len(self.order))
-        elif key == Qt.Key.Key_End:
-            self._advance(len(self.order))
-        elif key == Qt.Key.Key_Comma:
-            self._open_settings()
-        elif key in (Qt.Key.Key_F1, Qt.Key.Key_Question):
-            HelpDialog(self).exec()
-        elif key == Qt.Key.Key_Escape:
-            self._handle_escape()
-        else:
+            return True
+
+        binding = KEYMAP.get((control, shift, key)) or KEYMAP.get((control, None, key))
+        if binding is None:
             return False
+        binding.action(self)
         return True
