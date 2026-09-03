@@ -15,6 +15,9 @@ wider than the screen, which is the same as having no tooltip at all.
 from __future__ import annotations
 
 import textwrap
+from pathlib import Path
+
+from PySide6.QtGui import QFont, QFontDatabase
 
 # The palette. Deliberately low-contrast around the image: a bright chrome
 # next to a photograph changes how the photograph reads, which is the one
@@ -39,6 +42,52 @@ BAD = "#d1706a"
 
 TOOLTIP_WIDTH = 62      # characters, at the tooltip font size
 
+# ---- the font ---------------------------------------------------------
+
+# The UI font ships with the app. It used to be whatever the desktop handed
+# Qt, which is fine on a full desktop and wrong everywhere else: a minimal
+# install may have no proportional font at all, and `sans-serif` and
+# `monospace` are not fonts but *fontconfig aliases* — on a machine whose
+# aliases point at a bitmap face, every number in this window renders
+# unreadably at the 10-12px the panel uses, and nothing in the app can tell.
+# Shipping the file removes the variable.
+#
+# Noto Sans, because it is narrower than the usual alternatives at the same
+# size, which is the difference between a lens name fitting the side panel
+# and widening it. Latin, Greek and Cyrillic are covered; Qt falls back per
+# glyph to the system for anything outside that, so a CJK filename still
+# draws.
+BUNDLED_FONTS = Path(__file__).resolve().parent.parent / "fonts"
+BUNDLED_FONT_FILES = ("NotoSans-Regular.ttf", "NotoSans-Bold.ttf")
+
+# Behind the bundled file, real family names only. A generic family here
+# would put the fontconfig alias back and with it the bug this replaced.
+UI_FONT_FAMILIES = (
+    "Noto Sans", "DejaVu Sans", "Liberation Sans", "Helvetica", "Arial",
+)
+FONT_STACK = ", ".join(f'"{family}"' for family in UI_FONT_FAMILIES)
+
+
+def load_ui_font() -> tuple[str, ...]:
+    """Register the bundled faces and return the family stack to ask for.
+
+    Missing files are not an error. A distro package may reasonably strip
+    them and depend on the system's copy instead, and the stack behind them
+    is there to survive exactly that.
+    """
+    loaded: list[str] = []
+    for filename in BUNDLED_FONT_FILES:
+        path = BUNDLED_FONTS / filename
+        if not path.exists():
+            continue
+        font_id = QFontDatabase.addApplicationFont(str(path))
+        if font_id == -1:
+            continue    # unreadable or not a font Qt understands; use the stack
+        loaded.extend(QFontDatabase.applicationFontFamilies(font_id))
+
+    ordered = list(loaded) + list(UI_FONT_FAMILIES)
+    return tuple(dict.fromkeys(ordered))    # first occurrence wins
+
 
 def tip(text: str) -> str:
     """Wrap a tooltip so it renders as a readable block.
@@ -58,6 +107,7 @@ STYLESHEET = f"""
 QWidget {{
     background: {PANEL};
     color: {TEXT_VALUE};
+    font-family: {FONT_STACK};
     font-size: 12px;
 }}
 QMainWindow, QDialog {{ background: {PANEL}; }}
@@ -205,7 +255,9 @@ QLabel[role="callout-text"] {{ color: {TEXT_DIM}; font-size: 11px; }}
 QLabel[role="field-note"] {{ color: {WARN}; font-size: 11px; }}
 
 /* A key, drawn as a key. The help window was a monospace column, which
-   reads as code rather than as something to press. */
+   reads as code rather than as something to press — hence the border and
+   the shadow edge, and no monospace family: a keycap does not need one, and
+   asking for the `monospace` alias reintroduces the fontconfig lottery. */
 QLabel[role="kbd"] {{
     background: {RAISED_ALT};
     color: {TEXT};
@@ -213,7 +265,6 @@ QLabel[role="kbd"] {{
     border-bottom: 2px solid {BORDER_STRONG};
     border-radius: 4px;
     padding: 2px 7px;
-    font-family: monospace;
     font-size: 11px;
 }}
 QLabel[role="kbd-sep"] {{ color: {TEXT_FAINT}; }}
@@ -302,4 +353,17 @@ QSplitter::handle {{ background: {BORDER}; width: 1px; }}
 
 
 def apply_theme(app) -> None:
+    """Load the bundled font and dress the application in it.
+
+    Both halves are needed. `setFont` is what `QFontMetrics(QApplication
+    .font())` in `ui/panel_widgets.py` measures, so eliding is computed
+    against the font actually drawn; the stylesheet is what the widgets
+    that Qt styles through it inherit. Setting only one leaves the two
+    disagreeing, and the panel elides text to a width it is not drawn at.
+    """
+    families = load_ui_font()
+    font = app.font()
+    font.setFamilies(list(families))
+    font.setStyleHint(QFont.StyleHint.SansSerif)
+    app.setFont(font)
     app.setStyleSheet(STYLESHEET)

@@ -74,4 +74,11 @@ where = ["src"]
 # The two face models ship inside the package. Together they are under 4MB,
 # and shipping them is what lets eye detection work on a machine that has
 # never been online.
-"photocull" = ["models/*.task", "models/*.onnx"]
+# The UI font ships too, for the same reason and one more: the app must
+# not depend on the machine having a usable proportional font installed.
+"photocull" = [
+    "models/*.task",
+    "models/*.onnx",
+    "fonts/*.ttf",
+    "fonts/LICENSE",
+]
