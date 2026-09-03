@@ -1,6 +1,6 @@
 pkgbase = photocull
 	pkgdesc = Fast hotkey-driven photo culling for RAW/JPEG shoots
-	pkgver = 0.1.1
+	pkgver = 0.1.2
 	pkgrel = 1
 	url = https://github.com/lazy-mannn/photocull
 	arch = any
@@ -20,7 +20,7 @@ pkgbase = photocull
 	depends = python-mediapipe
 	depends = perl-image-exiftool
 	optdepends = python-pyopencl: GPU decode path (phase 3, currently falls back to CPU)
-	source = photocull-0.1.1.tar.gz::https://github.com/lazy-mannn/photocull/archive/v0.1.1.tar.gz
-	sha256sums = ff256b8a8d6dea5540bba476edca212b8be4b4d027848435b03556e3b7b19b44
+	source = photocull-0.1.2.tar.gz::https://github.com/lazy-mannn/photocull/archive/v0.1.2.tar.gz
+	sha256sums = 22cb55c83d17b6f1f0d63bcd910d1a18e92e8fdd2410bd766b1906d900f6e121
 
 pkgname = photocull

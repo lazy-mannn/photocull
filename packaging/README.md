@@ -37,8 +37,8 @@ names an icon that exists.
 ### What "builds" means for the AUR package
 
 `makepkg` was run against the real published tarball
-(`v0.1.1` on GitHub) with its real sha256, and produced
-`photocull-0.1.1-1-any.pkg.tar.zst` containing both face models, the
+(`v0.1.2` on GitHub) with its real sha256, and produced
+`photocull-0.1.2-1-any.pkg.tar.zst` containing both face models, the
 bundled UI font and its licence, the icon, the desktop entry, both
 launchers and the docs.
 
@@ -176,7 +176,7 @@ cd homebrew-photocull
 mkdir -p Formula
 cp ../photocull/packaging/homebrew/photocull.rb Formula/
 git add Formula/photocull.rb
-git commit -m "photocull 0.1.1"
+git commit -m "photocull 0.1.2"
 git push
 ```
 

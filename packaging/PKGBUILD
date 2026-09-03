@@ -1,6 +1,6 @@
 # Maintainer: lazy-mannn <p3sh0tr4mv4y4 at gmail dot com>
 pkgname=photocull
-pkgver=0.1.1
+pkgver=0.1.2
 pkgrel=1
 pkgdesc="Fast hotkey-driven photo culling for RAW/JPEG shoots"
 arch=('any')
@@ -27,7 +27,7 @@ optdepends=(
 )
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
-sha256sums=('ff256b8a8d6dea5540bba476edca212b8be4b4d027848435b03556e3b7b19b44')
+sha256sums=('22cb55c83d17b6f1f0d63bcd910d1a18e92e8fdd2410bd766b1906d900f6e121')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"
