@@ -16,7 +16,8 @@ from photocull.decode.base import Decoder, DecodeError
 from photocull.file_pairing import ImagePair
 from photocull.metadata.xmp import SidecarData, read_sidecar, update_sidecar, write_sidecar
 from photocull.ui.histogram import BINS, HistogramWidget, channel_histograms, normalize_for_display
-from photocull.ui.prefetch import PreviewPrefetcher, downscale_to_max_edge
+from photocull.measure import downscale_to_max_edge
+from photocull.ui.prefetch import PreviewPrefetcher
 from tests.fixtures import write_jpeg
 
 

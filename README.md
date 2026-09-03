@@ -158,6 +158,61 @@ swallowed rather than reported — so reach them through the environment
 instead: `QT_QPA_PLATFORM` to force a display backend, `QT_SCALE_FACTOR` to
 scale the interface.
 
+### Scanning a shoot without opening it
+
+`--scan` runs every measurement over a folder and prints what it found,
+with no window at all. It is the same pipeline the interface uses — the
+same decode, the same sharpness and clipping measures, the same
+review-queue rules — so a verdict here and a verdict in the window cannot
+disagree.
+
+```bash
+photocull ~/shoots/wedding --scan
+```
+
+```
+FRAME              SHARP      FOCUS    BLOWN  CRUSHED   EYES  VERDICT
+DSC_4471            1240       3102     0.3%     2.1%      —  ok
+DSC_4472              88        140     0.1%     1.4%   0.55  soft, eyes closed
+DSC_4473            2010       5540     6.2%     0.9%   0.91  blown highlights
+```
+
+Results go to stdout and progress to stderr, so it pipes. `--json` gives
+one JSON object per frame per line, with the composite score, the raw
+measurements, and the reason behind every verdict:
+
+```bash
+photocull ~/shoots/wedding --scan --json | jq -r 'select(.flagged) | .frame'
+photocull ~/shoots/wedding --scan --json | jq -s 'sort_by(-.composite)[:10]'
+```
+
+Useful options:
+
+| | |
+|---|---|
+| `--from-raw` | Develop the sensor data instead of reading the camera's preview — the stricter test, at roughly six times the cost |
+| `--eyes` | Also find faces and score whether the eyes are open |
+| `--calibrate` | Take the softness threshold from this shoot rather than from settings |
+| `--blur-threshold N` | Flag frames whose sharpest area scores below `N` |
+| `-j N`, `--jobs N` | Frames to measure at once |
+| `-q`, `--quiet` | No progress or summary |
+
+**It writes nothing unless you ask.** `--write-scores` puts each composite
+score in the frame's XMP sidecar, which is what `Ctrl+S` does in the
+window. `--reject-below SCORE` flags frames under that score as rejected —
+the same flag the `X` key writes, in the same sidecar. Neither moves or
+deletes anything; `Ctrl+Shift+X` in the window is still the only thing that
+relocates a file, and it asks first.
+
+```bash
+# See what a threshold would catch before committing to it
+photocull ~/shoots/wedding --scan --json | jq -r 'select(.composite < 40) | .frame'
+photocull ~/shoots/wedding --scan --reject-below 40
+```
+
+`Ctrl+C` stops a scan cleanly, with the frames measured so far already
+printed.
+
 ### What it reads
 
 Everything directly inside the folder you open, paired by basename

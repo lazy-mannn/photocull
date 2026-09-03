@@ -12,53 +12,12 @@ from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
-from photocull.scoring.exposure import clipping_fractions
+from photocull.scoring.exposure import (
+    BINS, channel_histograms, clipping_fractions, normalize_for_display,
+)
 from photocull.ui.theme import tip
 
-BINS = 256
 CHANNEL_COLORS = ((255, 80, 80), (80, 220, 120), (90, 150, 255))  # R, G, B
-
-
-def channel_histograms(rgb_image: np.ndarray) -> np.ndarray:
-    """(3, BINS) counts for R, G, B.
-
-    np.bincount per channel rather than np.histogram: the data is already
-    uint8, so the bins are known and the extra generality costs time on
-    every frame.
-    """
-    if rgb_image is None or rgb_image.ndim != 3 or rgb_image.shape[2] < 3:
-        return np.zeros((3, BINS), dtype=np.int64)
-    return np.stack([
-        np.bincount(rgb_image[:, :, channel].ravel(), minlength=BINS)[:BINS]
-        for channel in range(3)
-    ])
-
-
-def normalize_for_display(histograms: np.ndarray) -> np.ndarray:
-    """Scale to 0-1 against a high percentile rather than the true maximum.
-
-    A single spike — a blown sky, a black backdrop — otherwise flattens
-    the rest of the curve into the baseline and the histogram stops
-    telling you anything about the midtones.
-    """
-    if histograms.size == 0:
-        return histograms.astype(np.float64)
-
-    interior = histograms[:, 1:-1]  # ignore the 0 and 255 spikes when scaling
-    # The percentile is what handles a normal photo, where it sits just
-    # below the tallest interior bin and shrugs off one or two outliers.
-    # It collapses to zero when interior content is sparse, so fall back to
-    # the interior maximum — never to the overall maximum first, since that
-    # is the clipped spike this function exists to ignore.
-    ceiling = float(np.percentile(interior, 99.5)) if interior.size else 0.0
-    if ceiling <= 0 and interior.size:
-        ceiling = float(interior.max())
-    if ceiling <= 0:
-        ceiling = float(histograms.max())
-    if ceiling <= 0:
-        return np.zeros_like(histograms, dtype=np.float64)
-    return np.clip(histograms / ceiling, 0.0, 1.0)
-
 
 class HistogramWidget(QWidget):
     def __init__(self, parent=None):

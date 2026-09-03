@@ -162,6 +162,22 @@ If you shoot RAW+JPEG, the pair should behave as one photograph.
 - Under **Showing** in the panel, does it say which file you are looking
   at, and does that match what you see?
 
+### 8. From the terminal, if that is your thing
+
+New in this build, and the part most likely to still have edges.
+
+- `photocull --help` — does it tell you what you need?
+- Start it from a shell and press **`Ctrl+C`**. It should quit at once.
+- `photocull /path/to/shoot --scan` measures the whole folder and prints a
+  table, without opening a window. Do the verdicts match what you see when
+  you open the same folder normally?
+- `photocull /path/to/shoot --scan --json | jq -r 'select(.flagged) | .frame'`
+  if you have `jq`.
+- It writes nothing unless you add `--write-scores` or `--reject-below`,
+  and even those only touch XMP sidecars. If you find anything that
+  modifies a photograph without asking, that is the most important bug you
+  could find and I want to know immediately.
+
 ---
 
 ## Telling me what happened

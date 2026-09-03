@@ -202,6 +202,32 @@ Match the surrounding code. Specifically:
 - Domain errors, not library errors: raise `DecodeError`, never let a
   `rawpy.LibRaw*` exception reach the UI.
 
+## One measurement pipeline, and where it lives
+
+`measure.measure_frame` decodes a frame and works out everything the
+program knows about it. The window runs it on a worker thread; `--scan`
+runs it in a thread pool. **There must be exactly one copy.** A frame's
+numbers must not depend on which pass produced them, and the two would
+drift the first time a threshold moved.
+
+It lives at the top level rather than under `ui/` for a reason that is
+tested, not stylistic: **importing it must not pull in Qt.** On a box with
+no display libraries installed, importing `PySide6.QtWidgets` does not
+merely waste time, it fails — so `photocull --scan` on a headless machine
+would fail on an import it never needed. `test_scanning_never_imports_qt`
+checks `photocull.measure`, `photocull.scan` and `photocull.main` in a
+subprocess, because by the time the rest of the suite runs, PySide6 has
+long since been imported by something else.
+
+That is also why `Session` is in `ui/session.py` and not in `main.py`, why
+`main.py` imports Qt inside `run_window`, and why `channel_histograms` and
+`normalize_for_display` moved from `ui/histogram.py` to `scoring/exposure.py`
+— they are numpy over the same pixels the clipping counts come from, and
+the widget that draws them is not where the scan should have to reach.
+
+The scan's verdicts come from `flag_reasons`, the same function the review
+queue uses. Do not give it thresholds of its own.
+
 ## The terminal is an interface too
 
 photocull is a GUI, and it is still started from a shell often enough that

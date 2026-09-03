@@ -124,7 +124,7 @@ def _build(tmp_path, monkeypatch, count=6, sharpness=None, times=None,
         return {str(path): tags_for(path) for path in paths}
 
     monkeypatch.setattr(
-        "photocull.ui.prefetch.read_metadata_batch", fake_metadata_batch
+        "photocull.measure.read_metadata_batch", fake_metadata_batch
     )
 
     settings = Settings(prefetch_radius=1, preview_max_edge=2560, **overrides)
@@ -864,7 +864,7 @@ def _stub_faces(monkeypatch, scores):
                               face_box=(0, 0, 8, 8), eye_open_all=tuple(scores))
 
     monkeypatch.setattr(
-        "photocull.ui.prefetch.EyeDetection.get", lambda self: Stub()
+        "photocull.measure.EyeDetection.get", lambda self: Stub()
     )
 
 
@@ -1081,7 +1081,7 @@ def test_screening_does_not_switch_eye_detection_on_behind_your_back(
     exposure must not be the thing that turns it on."""
     asked = []
     monkeypatch.setattr(
-        "photocull.ui.prefetch.EyeDetection.get",
+        "photocull.measure.EyeDetection.get",
         lambda self: asked.append(True),
     )
     window, _ = _build(tmp_path, monkeypatch, count=3)
@@ -1325,10 +1325,10 @@ def test_opening_a_folder_remembers_it_without_saving_anything_else(
     """Same rule as the panel width: a recent folder is a workspace fact
     worth keeping, and a threshold you were trying out is not."""
     from photocull.config import Settings
-    from photocull.main import Session
+    from photocull.ui.session import Session
 
     stored = tmp_path / "settings.json"
-    monkeypatch.setattr("photocull.main.settings_path", lambda: stored)
+    monkeypatch.setattr("photocull.ui.session.settings_path", lambda: stored)
     Settings(review_queue_shadow_threshold=0.99).save(stored)
 
     shoot = tmp_path / "shoot"

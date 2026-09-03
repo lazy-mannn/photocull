@@ -63,7 +63,7 @@ class ImagePair:
         produces. A JPEG-only frame has only itself to describe it.
 
         A fallback rather than the rule. The panel reads whichever file is
-        *on screen* — see `ui.prefetch.frame_metadata` — because a panel
+        *on screen* — see `measure.frame_metadata` — because a panel
         that answers "which half best describes the shot" while the picture
         beside it is the other half is describing a file you are not
         looking at. This is what it falls back to when the frame failed to
