@@ -44,14 +44,31 @@ package manager; without it the app still runs and says what is missing.
 
 ### Arch Linux
 
+photocull is not on the AUR yet, because the AUR is not taking new accounts
+at the moment. The recipe is ready, so you can build the same package
+yourself.
+
+First install the three dependencies that are only in the AUR, with a
+helper such as `yay`:
+
 ```bash
-yay -S photocull        # once it is on the AUR
+yay -S --needed --asdeps python-mediapipe-bin python-rawpy python-imagehash
 ```
 
-Until then, build it from the recipe in this repository — see
-[packaging/README.md](packaging/README.md#arch-aur-package). It uses the
-distribution's own Qt and OpenCV. Installing `python-mediapipe-bin` from
-the AUR first saves a long compile and a gigabyte of TensorFlow.
+Then build and install photocull. `makepkg` fetches everything else with
+`pacman`:
+
+```bash
+git clone https://github.com/lazy-mannn/photocull.git
+cd photocull/packaging
+makepkg -si
+```
+
+It lands in your application menu like any other program, and
+`sudo pacman -R photocull` removes it. To update, run `git pull` and
+`makepkg -si` again. Take `python-mediapipe-bin` rather than
+`python-mediapipe`: the plain one is a long compile and pulls in over 1GB
+of TensorFlow.
 
 ### From source — any Linux, or macOS
 
