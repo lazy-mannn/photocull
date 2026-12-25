@@ -342,8 +342,8 @@ class SettingsDialog(QDialog):
             "up ~5ms and faces in 15 of 20 frames, a group ~33ms and 20 of "
             "20, a room ~104ms and 20 of 20 with more faces per frame.\n\n"
             "Raise it if the panel says no face when you can plainly see "
-            "people; lower it if browsing has gone sticky. Faces smaller "
-            "than roughly a twentieth of the frame are out of reach at any "
+            "people; lower it if browsing has gone sticky. Faces under "
+            "about 20 pixels wide in the preview get no score at any "
             "setting — a face too small to see is too small to judge a "
             "blink on."
         ))

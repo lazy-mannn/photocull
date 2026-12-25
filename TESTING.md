@@ -128,7 +128,7 @@ faces** so you can see what it found.
 
 ### 4. The review queue
 
-`Ctrl+R` shows only the frames the app thinks have a problem, each with a
+`R` shows only the frames the app thinks have a problem, each with a
 stated reason.
 
 - Are the reasons fair, or is it flagging photographs that are fine?
@@ -164,7 +164,7 @@ If you shoot RAW+JPEG, the pair should behave as one photograph.
 
 ### 8. From the terminal, if that is your thing
 
-New in this build, and the part most likely to still have edges.
+The newest part, and the one most likely to still have edges.
 
 - `photocull --help` — does it tell you what you need?
 - Start it from a shell and press **`Ctrl+C`**. It should quit at once.
@@ -201,7 +201,8 @@ Especially worth reporting:
 
 - A face photographed **upside down** may be scored as blinking.
 - Canon autofocus-point display is unverified.
-- Faces smaller than roughly a twentieth of the frame are not found.
+- Very small background faces, under about 20 pixels wide in the preview,
+  get no eye score.
 - The GPU decode option does nothing yet; it falls back to the CPU.
 
 ---

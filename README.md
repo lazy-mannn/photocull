@@ -48,6 +48,11 @@ package manager; without it the app still runs and says what is missing.
 yay -S photocull        # once it is on the AUR
 ```
 
+Until then, build it from the recipe in this repository — see
+[packaging/README.md](packaging/README.md#arch-aur-package). It uses the
+distribution's own Qt and OpenCV. Installing `python-mediapipe-bin` from
+the AUR first saves a long compile and a gigabyte of TensorFlow.
+
 ### From source — any Linux, or macOS
 
 You need Python 3.11+ and `exiftool`.
@@ -100,7 +105,7 @@ Two habits worth forming early:
 
 - **Hover any number.** Everything the app shows explains what it means and
   how it was measured. Nothing is left as decoration.
-- **`Ctrl+R`** shows only the frames photocull thinks have a problem, each
+- **`R`** shows only the frames photocull thinks have a problem, each
   with a stated reason. It is the fastest way through a large shoot.
 
 To change shoots without closing the app, press **`Ctrl+O`** or click
@@ -280,9 +285,9 @@ not care what wrote the file.
 | `F1` / `?` | Show this list in the app |
 | `Esc` | Leave zoom, then the review queue, then quit |
 
-`F1` renders from `ui/shortcuts.py`, which is also the only place the
-keymap is defined — so the list in the app and the list here cannot
-disagree about what a key does.
+`F1` renders from `ui/shortcuts.py`. What a key actually does is the
+`KEY_BINDINGS` table in `ui/main_window.py`, so a new key goes in both, and
+in the table above.
 
 Rating and flagging write a sidecar next to *both* halves of a RAW+JPEG
 pair, and go through `xmp.update_sidecar()` so setting one field never
@@ -663,7 +668,7 @@ overwritten, and `Ctrl+Shift+Z` moves everything back.
 
 `file_pairing.py` groups files by basename (`IMG_1234.NEF` + `IMG_1234.JPG`
 → one `ImagePair`). JPEG drives the preview by default (fastest load); rating
-/pick/reject/delete apply to the whole pair. Verified in tests.
+/pick/reject apply to the whole pair. Verified in tests.
 
 ## XMP schema (the darktable handoff contract)
 
@@ -672,6 +677,8 @@ xmp:Rating="0-5"                        <!-- star rating -->
 xmp:Label="Green|Red|..."               <!-- color label, standard field -->
 photocull:Pick="pick|reject|unflagged"  <!-- this app's flag state -->
 photocull:CompositeScore="123.4567"     <!-- for photocull's own sorting/review-queue use -->
+photocull:Rotation="0-3"                <!-- display-only rotation for a wrongly-tagged frame -->
+photocull:OriginalOrientation="1-8"     <!-- EXIF Orientation before photocull wrote one; the undo -->
 ```
 
 `xmp:Rating` and `xmp:Label` are the fields darktable/RawTherapee/digiKam
@@ -709,7 +716,7 @@ RawTherapee, or digiKam) picks up exactly where this leaves off, with
 ratings/picks/rejects already applied.
 
 A from-scratch RAW *editor* is a real, separate, much longer-running project
-(tracked at the bottom of this file) — deliberately decoupled from the
+— deliberately decoupled from the
 culler so neither blocks on the other.
 
 ## Core decisions
@@ -722,8 +729,8 @@ culler so neither blocks on the other.
   CR2/CR3/CRW and most other brands go through the same code path, so that's
   a testing task later, not a rewrite.
 - **Never destructive.** Rating/pick/reject only ever write XMP sidecars.
-  Actual file deletion is a separate, explicit, confirmed step — nothing
-  here deletes originals as a side effect of a hotkey.
+  Moving rejects out of the shoot is a separate, explicit, confirmed step,
+  and nothing here deletes an original at all.
 - **Metadata format: standard XMP fields** (`xmp:Rating`, `xmp:Label`) plus a
   small `photocull:` namespace for pick/reject state and the composite
   score. Interoperable with darktable/RawTherapee/digiKam by construction.
@@ -743,13 +750,15 @@ src/photocull/
   cache/
     memory_cache.py      # byte-budgeted LRU cache for decoded full-res arrays
   scoring/
-    blur.py               # Laplacian-variance sharpness (whole-frame + region)
+    blur.py               # Laplacian-variance sharpness (whole-frame, region, best tile)
+    eyes.py                # YuNet finds faces, MediaPipe scores their eyes
     exposure.py           # highlight/shadow clipping fractions + overlay mask
     burst.py               # timestamp + perceptual-hash clustering
     composite.py            # combines scores, flags for review, picks best-of-burst
   metadata/
     xmp.py                 # sidecar read/write (the darktable handoff point)
     exif.py                  # exiftool wrapper — full EXIF, AF point, capture time
+    orientation.py            # commits a rotation to the EXIF tag — explicit, reversible
   reject.py                   # the one operation that moves originals — explicit, reversible
   measure.py                   # decode one frame and measure it — the single pipeline
   scan.py                       # the headless run: --scan, its output and its writes
@@ -758,10 +767,16 @@ src/photocull/
   ui/
     main_window.py                 # view order, the keymap table, panel wiring
     prefetch.py                     # threads, LRU cache, and the window's warm-ahead
+    screening.py                     # Ctrl+Shift+A: re-measure the folder from the RAWs
     session.py                       # swaps between start screen and culling window
+    start_screen.py                   # recent folders, the chooser, drag and drop
     image_view.py                     # fit view, 1:1 zoom, clipping overlay, burst badge
     histogram.py                       # the histogram widget (the maths is in scoring/)
+    analysis_panel.py                   # what was measured, and why a frame is flagged
     metadata_panel.py                   # headline EXIF fields + expandable tag dump
+    panel_widgets.py                     # labels that elide or wrap instead of widening
+    status_bar.py                        # the status line, as labelled parts
+    theme.py                             # the palette, the font, and tip()
     settings_dialog.py                   # the knobs worth changing mid-cull
     shortcuts.py                          # the documented keys and concept notes
     help_dialog.py                         # F1 overlay, rendered from shortcuts.py
@@ -859,35 +874,34 @@ Every image gets, during background prefetch (not blocking browsing):
 - **Exposure score** — % highlight-clipped + % shadow-clipped pixels.
 - **Burst membership** — via timestamp + perceptual hash.
 
-`scoring.composite.flag_for_review()` marks anything below threshold for a
-dedicated review-queue view (worst-first), instead of making you skim every
-frame. `pick_best_in_cluster()` picks the best-scoring frame within a burst
+`scoring.composite.flag_reasons()` marks anything below threshold for a
+dedicated review-queue view (worst-first) and says why in the frame's own
+numbers, instead of making you skim every frame. `pick_best_in_cluster()` picks the best-scoring frame within a burst
 group and badges it as a recommendation — never auto-applied.
 
-Eye-open detection (MediaPipe Face Mesh, eye-aspect-ratio) and subject-region
-focus scoring (face/person detection narrowing the blur-score region) are
-phase-2 additions to the same `ImageScore` — no architecture change needed,
-just a new field getting populated.
+Eye-open detection and subject-region focus scoring are fields on the same
+`ImageScore`, filled in only when eye detection is switched on. Subject
+focus ranks frames within a burst; it does not flag them, because a face
+region and a grid tile are not on the same scale.
 
 ## Zoom / full-res decode
 
-Preview (embedded JPEG) drives normal browsing. Zoom triggers a full
-demosaic decode in a background thread — real decode time (~1-3s for a
-modern sensor), so:
+Preview (embedded JPEG) drives normal browsing. Zoom needs a full demosaic
+decode in a background thread (~700ms for a 24MP NEF), so:
 
-- Start decoding proactively the moment single-image view opens, before
+- Start decoding once the cursor has settled on a frame for 350ms, before
   zoom is pressed, so it's often ready by the time you need it.
-- Cache the result in `ByteBudgetLRUCache`, capped by RAM budget (see below),
+- Cache the result in `ByteBudgetLRUCache`, capped by RAM budget (see above),
   not by item count — full-res arrays are large enough that count-based
   limits don't map to actual memory pressure.
 
 ## GPU decode
 
-Sensor unpack (libraw) is already cheap on CPU — demosaic + tone processing
-is the part that benefits from GPU. `decode/gpu_decoder.py` is the intended
-home for an OpenCL demosaic kernel (chosen over CUDA/Metal-only paths for
-cross-vendor Linux support, with continued-if-deprecated support on Mac).
-Currently a clean stub: if no OpenCL device is found, `get_decoder()` falls
+There is none, on measured grounds. Of a 715ms decode on a 24MP NEF, 292ms
+is libraw's unpack, which is sequential and cannot move to a GPU, and the
+rest is already spread over every CPU core. Demosaic itself is about 105ms,
+so a perfect kernel would save roughly 15% of a background job nobody waits
+on. `decode/gpu_decoder.py` stays a clean stub: if no OpenCL device is found, `get_decoder()` falls
 back to CPU automatically — the fallback point already exists and is tested
 by construction (GPUDecoder raising on init is the mechanism).
 
@@ -911,9 +925,10 @@ is how the second and third platforms stop being guesses.
 
 ## Packaging
 
-An AUR `PKGBUILD` and an AppImage recipe live in
-[packaging/](packaging/), along with what has and has not actually been
-built. The wheel builds; neither distributable has been produced yet.
+The AUR `PKGBUILD`, the AppImage recipe, a macOS bundle script and a
+Homebrew formula live in [packaging/](packaging/), along with what has and
+has not actually been run. The AppImage is what the releases carry; the AUR
+package builds and is not submitted yet; the two macOS routes are untried.
 
 ## Contributing
 

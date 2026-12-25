@@ -1,13 +1,11 @@
 """GPU-accelerated demosaic/processing path (phase 3).
 
-Sensor unpack still goes through libraw (cheap — not the bottleneck); this
-backend is meant to take over the demosaic + tone-processing step, via
+Sensor unpack still goes through libraw; this backend was meant to take over the demosaic + tone-processing step, via
 OpenCL for cross-vendor support on Linux and continued (if deprecated)
 support on Mac.
 
 Currently a detection-and-fallback stub: raises on init if no OpenCL device
 is available, which is exactly what makes get_decoder()'s fallback work.
-The actual demosaic kernel is phase-3 work — see STATUS.md.
 
 **That kernel was measured and then deliberately not written.** On a 24MP
 NEF the decode is 715ms, of which libraw's unpack is 292ms of bit-serial
@@ -19,8 +17,7 @@ thing a GPU cannot help with. Meanwhile nothing waits on this path: the
 preview stands in and the keypress never blocks.
 
 A perfect kernel therefore buys ~15% of a background operation, against a
-real risk of breaking zoom on RAW files only (HANDOFF findings 2, 5, 8).
-Finding 20 has the whole table. Reopen this only if the decode ever becomes
+real risk of breaking zoom on RAW files only. Reopen this only if the decode ever becomes
 something the user actually waits on — and measure again first.
 """
 from __future__ import annotations
