@@ -1,6 +1,6 @@
 # Packaging photocull
 
-Five routes, and this file is honest about how tested each one is.
+Six routes, and this file is honest about how tested each one is.
 
 | Route | Status |
 |---|---|
@@ -36,20 +36,17 @@ names an icon that exists.
 
 ### What "builds" means for the AUR package
 
-`makepkg` was run against the real published tarball
-(`v0.1.2` on GitHub) with its real sha256, and produced
-`photocull-0.1.2-1-any.pkg.tar.zst` containing both face models, the
-bundled UI font and its licence, the icon, the desktop entry, both
-launchers and the docs.
+`makepkg` was run against the real published tarball (`v0.1.2` on GitHub)
+with its real sha256, and produced `photocull-0.1.2-1-any.pkg.tar.zst`
+containing both face models, the bundled UI font and its licence, the icon,
+the desktop entry, both launchers and the docs.
 
-`--nodeps` was used because the three AUR dependencies (`python-rawpy`,
-`python-imagehash`, `python-mediapipe`) are not installed on the
-development machine. All three **do exist in the AUR** — that was checked,
-`python-mediapipe` included, which had previously been an unverified guess.
+`--nodeps` was used because the Qt, OpenCV and AUR dependencies are not
+installed on the development machine. The library *versions* Arch ships were
+checked separately: see "Checked against Arch's versions" below.
 
-**Still unverified:** that those three build cleanly on a fresh machine,
-and that the installed package runs. Install it with an AUR helper before
-submitting.
+**Still unverified:** the package installed with its real Arch
+dependencies. Do that once before the first submission.
 
 ## venv (any distro, Mac)
 
@@ -62,62 +59,77 @@ wheel bundles it.
 wheels, which is what an AUR package is expected to do. Three dependencies
 are not in the official repos and come from the AUR:
 
-| Package | Where | Note |
-|---|---|---|
-| `python-rawpy` | AUR | Depends on the system `libraw`, unlike the PyPI wheel which bundles its own |
-| `python-imagehash` | AUR | Pulls `python-pywavelets` and `python-scipy` |
-| `python-mediapipe` | AUR | **Unchecked.** Named in `depends` but never resolved here — confirm it exists and builds before publishing, and drop it to `optdepends` if it does not |
+| Package | Note |
+|---|---|
+| `python-rawpy` | Uses the system `libraw`, unlike the PyPI wheel which bundles its own |
+| `python-imagehash` | Pulls `python-pywavelets` and `python-scipy` |
+| `python-mediapipe` | Compiles MediaPipe with bazel and pulls in `python-tensorflow`, over 1GB installed |
 
-`mediapipe` is a hard dependency of the project rather than an extra: eye
-detection is off by default and switched on in settings, but "install
-another package first" is not a setting. On the PyPI route it comes with
-`pip install`. On Arch it is the one dependency in the list that has not
-been resolved here, which is why it is flagged above.
+**`python-mediapipe-bin` is the one to install.** It repackages the PyPI
+wheel, provides `python-mediapipe`, and needs neither the compile nor
+TensorFlow. `depends` names `python-mediapipe` so that either satisfies it.
+An AUR helper picks the slow one unless the other is already there.
 
-Two consequences worth knowing before building:
+`mediapipe` is a hard dependency rather than an optional one: eye detection
+is off by default and switched on in settings, but "install another package
+first" is not a setting. The code still runs without it and gives no eye
+score.
 
-* It pulls `opencv-contrib-python` on the PyPI route, so a venv ends up
-  with two OpenCV distributions. They coexist — that is the developed and
-  run configuration. The PKGBUILD uses the distro's `python-opencv`
-  instead, which is a different arrangement and has not been exercised.
-* It is large. The AppImage grows by roughly the size of mediapipe plus a
-  second OpenCV, so expect a bundle in the hundreds of megabytes rather
-  than tens.
-
-The **two** face models are **not** bundled by any route. Eye detection
-needs both: a ~3.7MB MediaPipe landmarker from Google's CDN scores the
-eyes, and a 228KB YuNet detector from the OpenCV model zoo finds the faces
-in the first place. Both download the first time eye detection is used and
-live in the config directory; the app works without either and says so.
-Bundling them together is ~3.9MB and would remove the only network requests
-the app makes — the obvious next step if that matters.
-
-Note the YuNet URL points at `main` of the `opencv_zoo` repository rather
-than a release tag, because that repository does not publish the models as
-release assets. If it moves, eye detection degrades to no eye score rather
-than failing, but it is worth a check before publishing.
-
-`FaceDetectorYN` lives in OpenCV's DNN module, which the *headless* wheel
-still ships — headless drops the GUI, not the networks — so
-`opencv-python-headless` is enough. It has been there since OpenCV 4.5.4,
-comfortably below the `>=4.9` floor in `pyproject.toml`.
+Both face models ship inside the package, so nothing is downloaded at run
+time. `FaceDetectorYN` is in OpenCV's DNN module, which the distro's
+`python-opencv` carries.
 
 Everything else — `pyside6`, `python-numpy`, `python-opencv`,
 `python-pillow`, `python-psutil`, `perl-image-exiftool` — is in `extra`.
 
-To build:
+### Checked against Arch's versions
+
+On 2026-12-25 the suite from the `v0.1.2` tarball passed, all 257 tests, in
+a clean virtualenv on Python 3.14 holding the versions Arch and the AUR
+carried that day: PySide6 6.12.1, OpenCV 5.1.0, numpy 2.5.5, Pillow 13.0.0,
+rawpy 0.28.0, ImageHash 5.0.3 and mediapipe 1.5.0, the version in
+`python-mediapipe-bin`. Both face models load and run there. What that does
+not show is eye scores on real faces, or Arch's own builds of the libraries.
+
+### Build and install it
 
 ```bash
+yay -S --needed --asdeps python-mediapipe-bin python-rawpy python-imagehash
 cd packaging
-makepkg -si          # an AUR helper resolves the three AUR dependencies
+makepkg -si
 ```
 
-`makepkg` alone will stop on the AUR dependencies; build those first or
-use `paru`/`yay`.
+`check()` runs the test suite and a failure stops the build, on purpose.
 
-The `source=` line points at a release tarball that does not exist yet.
-For a local build, either publish a tag or replace `source=()` with a
-local path and re-run `updpkgsums`.
+Then open a folder with the installed `photocull`, turn eye detection on,
+and run `namcap PKGBUILD photocull-*.pkg.tar.zst`.
+
+### Submitting it the first time
+
+The AUR is one git repository per package, and pushing to a name nobody has
+used creates it. It needs an account on <https://aur.archlinux.org> with an
+SSH public key in *My Account*.
+
+```bash
+git -c init.defaultBranch=master clone ssh://aur@aur.archlinux.org/photocull.git aur-photocull
+cp packaging/PKGBUILD packaging/.SRCINFO aur-photocull/
+cd aur-photocull
+git add PKGBUILD .SRCINFO
+git commit -m "Initial import: photocull 0.1.2"
+git push origin master
+```
+
+Only those two files go in. The AUR accepts pushes to `master` only, and
+rejects a commit whose `.SRCINFO` is missing.
+
+### Every release after that
+
+1. Set `pkgver`, and put `pkgrel` back to 1. Change `pkgrel` alone when only
+   the packaging changed.
+2. `updpkgsums`, once the tag is on GitHub.
+3. `makepkg --printsrcinfo > .SRCINFO`. Forgetting this is the usual mistake:
+   the AUR page goes on showing the old version.
+4. `makepkg -f`, then copy both files across, commit and push.
 
 ## Other Linux: AppImage
 

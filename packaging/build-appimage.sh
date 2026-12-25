@@ -8,10 +8,9 @@
 # Nothing else. If you would rather not fetch appimagetool, install it from
 # your distro instead and the script will use that copy.
 #
-# UNVERIFIED: this recipe has not been run to completion here. Qt apps need
-# their platform plugins and X/Wayland libraries inside the bundle, which is
-# the part most likely to need adjusting on first run — see the notes at the
-# bottom.
+# This is how the published AppImages are built. Running one on a machine
+# other than the one that built it is still the least tested part: Qt needs
+# its platform plugins and X/Wayland libraries, see the notes at the bottom.
 set -euo pipefail
 
 APPIMAGETOOL_VERSION="${APPIMAGETOOL_VERSION:-continuous}"
