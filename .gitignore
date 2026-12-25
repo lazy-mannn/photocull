@@ -6,6 +6,12 @@ build/
 dist/
 .pytest_cache/
 
+# What makepkg leaves behind when it is run in packaging/
+packaging/pkg/
+packaging/src/
+packaging/*.tar.gz
+packaging/*.pkg.tar.*
+
 # Virtualenvs
 env/
 .venv/

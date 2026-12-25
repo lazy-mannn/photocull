@@ -5,7 +5,8 @@ pkgrel=1
 pkgdesc="Fast hotkey-driven photo culling for RAW/JPEG shoots"
 arch=('any')
 url="https://github.com/lazy-mannn/photocull"
-license=('GPL-3.0-or-later')
+# The code is GPL. The bundled Noto Sans is OFL, and its text ships beside it.
+license=('GPL-3.0-or-later' 'OFL-1.1')
 
 # Distro packages rather than the PyPI wheels the venv install uses.
 # python-rawpy and python-imagehash are AUR packages; an AUR helper pulls
@@ -19,12 +20,13 @@ depends=(
   'python-psutil'
   'python-rawpy'          # AUR — links the system libraw, unlike the PyPI wheel
   'python-imagehash'      # AUR
-  'python-mediapipe'      # AUR — eye scoring; UNCHECKED, see packaging/README.md
+  'python-mediapipe'      # AUR — eye scoring; python-mediapipe-bin provides it too
   'perl-image-exiftool'   # the only hard external binary; absence degrades gracefully
 )
 optdepends=(
   'python-pyopencl: GPU decode path (phase 3, currently falls back to CPU)'
 )
+checkdepends=('python-pytest')
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
 sha256sums=('22cb55c83d17b6f1f0d63bcd910d1a18e92e8fdd2410bd766b1906d900f6e121')
@@ -38,8 +40,9 @@ check() {
   cd "$srcdir/$pkgname-$pkgver"
   # The suite needs no display, no camera files and no exiftool, which is
   # what makes it runnable in a clean build chroot at all. The two face
-  # models ship inside the package, so it needs no network either.
-  QT_QPA_PLATFORM=offscreen PYTHONPATH="$PWD/src" pytest -q || true
+  # models ship inside the package, so it needs no network either. A failure
+  # here has to stop the build: it means a dependency has moved under us.
+  QT_QPA_PLATFORM=offscreen PYTHONPATH="$PWD/src" pytest -q
 }
 
 package() {
@@ -52,4 +55,6 @@ package() {
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
   install -Dm644 TESTING.md "$pkgdir/usr/share/doc/$pkgname/TESTING.md"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 src/photocull/fonts/LICENSE \
+    "$pkgdir/usr/share/licenses/$pkgname/LICENSE.NotoSans"
 }
